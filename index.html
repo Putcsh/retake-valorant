@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retake</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+  main { max-width: 1040px; margin: 0 auto; padding: 44px 28px 80px; }
+  .brand { display: flex; align-items: center; gap: 16px; animation: rise .6s var(--ease) both; }
+  h1 { font-size: 30px; line-height: 1.1; margin: 0; font-weight: 650; letter-spacing: -.025em; }
+  .tagline { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
+
+  #drop { margin-top: 32px; padding: 40px 32px 28px; text-align: center; border-radius: 24px;
+          animation: rise .6s .06s var(--ease) both; transition: border-color .3s var(--ease), box-shadow .3s var(--ease); }
+  #drop.over { border-color: rgba(52, 224, 192, .6);
+               box-shadow: var(--lift), 0 0 0 1px rgba(52, 224, 192, .35), 0 0 60px -10px var(--a-glow), inset 0 0 80px -30px var(--a-glow); }
+  .drop-icon { width: 52px; height: 52px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 16px;
+               background: rgba(52, 224, 192, .08); border: 1px solid rgba(52, 224, 192, .25); color: var(--a);
+               box-shadow: 0 0 30px -8px var(--a-glow), inset 0 1px 0 rgba(255, 255, 255, .08); transition: transform .3s var(--ease); }
+  #drop.over .drop-icon { transform: translateY(3px) scale(1.06); }
+  #drop strong { display: block; font-size: 18px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 6px; }
+  .row { display: flex; gap: 10px; margin-top: 24px; flex-wrap: wrap; justify-content: center; }
+  #url { flex: 1 1 380px; } #teams { flex: 0 1 200px; }
+  #error { color: var(--b); min-height: 20px; margin-top: 12px; font-size: 13px; }
+  .note { font-size: 12px; color: var(--faint); margin: 6px auto 0; max-width: 62ch; text-wrap: pretty; }
+
+  #library { animation: rise .6s .12s var(--ease) both; }
+  h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; margin: 48px 0 14px; }
+  .job { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center;
+         padding: 16px 18px; margin-bottom: 10px; transition: border-color .25s var(--ease), background .25s var(--ease); }
+  .job:hover { border-color: var(--edge-2); }
+  .job .title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job .info { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .job .info.err { color: var(--b); }
+  .job .bar { grid-column: 1 / -1; height: 3px; margin-top: 6px; background: rgba(255, 255, 255, .06); border-radius: 2px; overflow: hidden; }
+  .job .bar i { display: block; height: 100%; border-radius: 2px; transition: width .6s var(--ease);
+                background: linear-gradient(90deg, rgba(52, 224, 192, .35), var(--a)); box-shadow: 0 0 12px var(--a-glow); }
+  .ctx { color: var(--muted); font-weight: 400; }
+  .folders { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+  .folders .tab { padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+  .folders .tab .muted { margin-left: 4px; font-variant-numeric: tabular-nums; }
+  .folders .tab.on { background: rgba(52, 224, 192, .1); border-color: rgba(52, 224, 192, .45); box-shadow: 0 0 18px -6px var(--a-glow); }
+  .folders .folder { display: inline-flex; align-items: center; }
+  .folders .folder .tab { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .folders .x { padding: 6px 10px; border-left: 0; border-radius: 0 999px 999px 0; color: var(--muted); font-size: 13px; }
+  .folders input { padding: 6px 14px; border-radius: 999px; min-width: 220px; font-size: 13px; }
+  select.move { max-width: 170px; }
+  .actions { display: flex; gap: 8px; }
+  .maps { grid-column: 1 / -1; display: grid; gap: 6px; margin-top: 10px; }
+  .maprow { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 9px 10px 9px 14px;
+            background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .04); border-radius: 12px; font-size: 13px;
+            transition: background .2s var(--ease), border-color .2s var(--ease); }
+  .maprow:hover { background: rgba(255, 255, 255, .035); border-color: var(--edge); }
+  .maprow .num { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .maprow button { padding: 6px 12px; font-size: 13px; }
+  .empty { color: var(--muted); padding: 28px; text-align: center; border: 1px dashed var(--edge); border-radius: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke-width="2.6" stroke-linecap="round">
+        <path d="M5 5.5 12 18.5" stroke="var(--a)"/><path d="M19 5.5 12 18.5" stroke="var(--b)"/>
+      </svg>
+    </span>
+    <div>
+      <h1>Retake</h1>
+      <p class="tagline">Match review in 2D, synced with the broadcast VOD.</p>
+    </div>
+  </header>
+
+  <section id="drop" class="glass" aria-label="Drop zone">
+    <div class="drop-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+      </svg>
+    </div>
+    <strong>Drop a VOD or a YouTube / Twitch link</strong>
+    <span class="muted">mp4, mkv, mov, webm · BO1, BO3 or BO5, each map is analysed on its own</span>
+    <div class="row">
+      <input type="text" id="url" placeholder="… or paste a link here" aria-label="VOD link">
+      <input type="text" id="teams" placeholder="Teams, e.g. NRG FNC" title="Optional: left team then right team" aria-label="Left and right teams">
+      <button class="primary" id="go">Analyse</button>
+      <button id="pick">Choose a file…</button>
+      <input type="file" id="file" accept="video/*" hidden>
+    </div>
+    <div id="error" role="alert"></div>
+    <div class="note">Teams, event, stage and map number are read from the video title ("NRG vs. FNC — VALORANT Champions Paris — Grand Finals — Map 01"). Built for the VCT 2025-2026 broadcast overlay.</div>
+  </section>
+
+  <section id="library" aria-label="Library">
+    <h2>Reviews</h2>
+    <div class="folders" id="folders" role="tablist" aria-label="Folders"></div>
+    <div id="jobs"><div class="empty">No review yet.</div></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const desktop = () => !!window.pywebview;  // fenêtre de bureau : les fichiers passent par leur chemin, sans copie
+window.showError = msg => { $('error').textContent = msg || ''; };
+
+async function post(body) {
+  showError('');
+  const res = await fetch('/api/analyse', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                            body: JSON.stringify({ ...body, teams: $('teams').value }) });
+  const data = await res.json();
+  if (!res.ok) showError(data.error); else { $('url').value = ''; refresh(); }
+}
+
+function upload(file) {
+  showError('');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', `/api/upload?name=${encodeURIComponent(file.name)}&teams=${encodeURIComponent($('teams').value)}`);
+  xhr.upload.onprogress = e => showError(`Uploading… ${Math.round((e.loaded / e.total) * 100)}%`);
+  xhr.onload = () => { const d = JSON.parse(xhr.responseText); showError(xhr.status === 200 ? '' : d.error); refresh(); };
+  xhr.send(file);
+}
+
+$('go').onclick = () => $('url').value.trim() ? post({ url: $('url').value.trim() }) : showError('Paste a link or drop a VOD.');
+$('url').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').onclick(); });
+$('pick').onclick = async () => {
+  if (!desktop()) return $('file').click();
+  const path = await window.pywebview.api.choisir_fichier();
+  if (path) post({ path });
+};
+$('file').onchange = e => e.target.files[0] && upload(e.target.files[0]);
+
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => e.preventDefault());  // sinon la fenêtre ouvre le fichier lâché à côté
+drop.addEventListener('drop', e => {
+  e.preventDefault();
+  const files = e.dataTransfer.files;
+  if (files.length) { if (!desktop()) upload(files[0]); return; }  // en bureau, Python reçoit le chemin complet
+  const link = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain')).split('\n')[0].trim();
+  if (link) post({ url: link });
+});
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Infos du match tirées du titre : « NRG vs FNC » + « Champions Paris · Grand Finals · Map 1 »
+function matchLine(j) {
+  const m = j.match || {}, teams = j.teams || m.teams;
+  const head = teams ? `<span class="a">${esc(teams[0])}</span> vs <span class="b">${esc(teams[1])}</span>` : esc(j.title);
+  const ctx = [m.event, m.stage, m.game && `Map ${m.game}`].filter(Boolean).map(esc).join(' · ');
+  return `<div class="title score" title="${esc(j.title)}">${head}${ctx ? ` <span class="ctx">· ${ctx}</span>` : ''}</div>`;
+}
+
+let armed = null;  // suppression en deux clics : le bouton passe à « Confirmer ? » pendant 4 s
+let folders = [], filter = '', creating = false, lastSig = '';
+try { filter = localStorage.getItem('dossier') || ''; } catch { /* stockage indisponible */ }
+
+// Onglets : Toutes + un par dossier (avec le nombre d'analyses), puis création d'un dossier
+function renderFolders(jobs) {
+  if (filter && !folders.includes(filter)) filter = '';
+  const count = f => jobs.filter(j => (f ? j.folder === f : true)).length;
+  const tab = (f, label) => `<button class="tab ${filter === f ? 'on' : ''}" onclick="setFilter(${esc(JSON.stringify(f))})">${esc(label)} <span class="muted">${count(f)}</span></button>`;
+  $('folders').innerHTML = tab('', 'All') +
+    folders.map(f => `<span class="folder">${tab(f, f)}<button class="x" title="Delete the folder (its reviews stay in All)" onclick="dropFolder(${esc(JSON.stringify(f))})">×</button></span>`).join('') +
+    (creating
+      ? `<input id="newFolder" type="text" maxlength="40" placeholder="Folder name, then Enter" aria-label="New folder name">`
+      : `<button class="tab ghost" onclick="startFolder()">+ Folder</button>`);
+  if (creating) {
+    const input = $('newFolder');
+    input.focus();
+    input.onkeydown = async e => {
+      if (e.key === 'Escape') { creating = false; return refresh(true); }
+      if (e.key !== 'Enter' || !input.value.trim()) return;
+      await folderApi('creer', input.value.trim());
+      creating = false; refresh(true);
+    };
+    input.onblur = () => { creating = false; refresh(true); };
+  }
+}
+const folderApi = (action, nom) => fetch('/api/dossiers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, nom }) });
+function setFilter(f) { filter = f; try { localStorage.setItem('dossier', f); } catch { /* idem */ } refresh(true); }
+function startFolder() { creating = true; refresh(true); }
+async function dropFolder(f) { await folderApi('supprimer', f); if (filter === f) setFilter(''); else refresh(true); }
+async function classer(id, dossier) {
+  await fetch('/api/classer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, dossier }) });
+  refresh(true);
+}
+const folderSelect = j => `<select class="move" aria-label="Folder" title="Move to a folder" onchange="classer('${j.id}', this.value)">` +
+  [['', 'No folder'], ...folders.map(f => [f, f])].map(([v, l]) => `<option value="${esc(v)}" ${(j.folder || '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('') + '</select>';
+
+function render(all) {
+  renderFolders(all);
+  const jobs = all.filter(j => !filter || j.folder === filter);
+  if (!jobs.length) {
+    $('jobs').innerHTML = `<div class="empty">${filter ? 'This folder is empty: move a review here with its "No folder" menu.' : 'No review yet.'}</div>`;
+    return;
+  }
+  $('jobs').innerHTML = jobs.map(j => {
+    const done = j.status === 'termine', err = j.status === 'erreur', busy = j.status === 'telechargement' || j.status === 'analyse';
+    const running = !done && !err;
+    const multi = done && j.maps;  // analyses découpées par map (une VOD peut contenir un BO3 ou un BO5)
+    const info = multi ? seriesLine(j)
+      : done ? mapSummary(j, j.teams || ['?', '?'])
+      : running ? `${esc(j.label)} · ${Math.round(j.progress * 100)} %` : esc(j.label);
+    const confirm = armed === j.id;
+    return `<div class="job glass"><div>${matchLine(j)}<div class="info ${err ? 'err' : ''}">${info}</div></div>` +
+           `<div class="actions">${folders.length ? folderSelect(j) : ''}` +
+           `${done && !multi ? `<button class="primary" onclick="location.href='/viewer/?id=${j.id}'">Open replay</button>` : ''}` +
+           `${err ? `<button onclick="relancer('${j.id}')">Retry</button>` : ''}` +
+           `${busy ? '' : `<button class="${confirm ? 'danger' : 'ghost'}" onclick="supprimer('${j.id}')" title="Delete the review and the downloaded video">${confirm ? 'Confirm?' : 'Delete'}</button>`}</div>` +
+           (multi ? `<div class="maps">${j.maps.map(m => mapRow(j, m)).join('')}</div>` : '') +
+           (running ? `<div class="bar"><i style="width:${j.progress * 100}%"></i></div>` : '') + `</div>`;
+  }).join('');
+}
+const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
+// « Corrode · 13 : 3 · 16 rounds · 17 grosses séquences » (score dans l'ordre gauche/droite de la map)
+function mapSummary(m, teams) {
+  const score = m.final ? ` <span class="a" title="${esc(teams[0])}">${m.final[0]}</span> : <span class="b" title="${esc(teams[1])}">${m.final[1]}</span>` : '';
+  return `<span class="score">${esc(m.map)}${score}</span> · ${plural(m.rounds, 'round')} · ` +
+         `${plural(m.sequences, 'big fight')}`;
+}
+function seriesLine(j) {
+  const t = j.series_teams || j.teams || ['?', '?'], s = j.series || [0, 0];
+  return j.maps.length > 1
+    ? `<span class="score">Series <span class="a">${esc(t[0])} ${s[0]}</span> : <span class="b">${s[1]} ${esc(t[1])}</span></span> · ${plural(j.maps.length, 'map')}`
+    : mapSummary(j.maps[0], j.maps[0].teams);
+}
+function mapRow(j, m) {
+  const t = m.teams;
+  return `<div class="maprow"><span class="num">Map ${m.index + 1}</span>` +
+         `<span><span class="a">${esc(t[0])}</span> vs <span class="b">${esc(t[1])}</span> · ${mapSummary(m, t)}</span>` +
+         `<button onclick="location.href='/viewer/?id=${j.id}&map=${m.index}'">Open replay</button></div>`;
+}
+const api = (route, id) => fetch(route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+async function relancer(id) { await api('/api/relancer', id); refresh(); }
+async function supprimer(id) {
+  if (armed !== id) {
+    armed = id;
+    refresh();
+    setTimeout(() => { if (armed === id) { armed = null; refresh(); } }, 4000);
+    return;
+  }
+  armed = null;
+  const res = await api('/api/supprimer', id);
+  if (!res.ok) showError((await res.json()).error);
+  refresh();
+}
+// Rafraîchi toutes les 1,5 s, sans redessiner pendant qu'un menu ou un champ est utilisé
+async function refresh(force = false) {
+  try {
+    const [jobs, f] = await Promise.all([fetch('/api/jobs').then(r => r.json()), fetch('/api/dossiers').then(r => r.json())]);
+    folders = f;
+    const sig = JSON.stringify([jobs, folders, filter, armed, creating]);
+    const busy = ['SELECT', 'INPUT'].includes(document.activeElement?.tagName) && document.activeElement.closest('#library');
+    if (!force && (sig === lastSig || busy)) return;
+    lastSig = sig;
+    render(jobs);
+  } catch { /* app en cours de fermeture */ }
+}
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+# Build Windows : installateur Retake-Setup-<version>.exe + version portable (.zip).
+# À chaque push sur main : fichiers dans l'onglet Actions (artefact). Sur un tag v* : publiés dans une Release.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Tests (source)
+        run: python app.py --selftest
+
+      - name: ffmpeg (LGPL) and deno (YouTube downloads)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Invoke-WebRequest https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          Copy-Item ffmpeg\*\bin\ffmpeg.exe, ffmpeg\*\bin\ffprobe.exe bin\
+          Invoke-WebRequest https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip -OutFile deno.zip
+          Expand-Archive deno.zip -DestinationPath bin
+          Get-ChildItem bin
+
+      - name: PyInstaller
+        run: >
+          pyinstaller --noconfirm --windowed --name "Retake" --icon icon.ico
+          --paths spike
+          --add-data "index.html;." --add-data "theme.css;." --add-data "icon.png;." --add-data "viewer;viewer"
+          --add-data "bin;bin"
+          --collect-all rapidocr --collect-all yt_dlp_ejs
+          app.py
+
+      - name: Tests (.exe)
+        shell: pwsh
+        run: |
+          $exe = "dist\Retake\Retake.exe"
+          $p = Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "selftest du .exe : code $($p.ExitCode)" }
+          $v = & $exe --yt-dlp --version | Out-String
+          if (-not $v.Trim()) { throw "yt-dlp embarqué ne répond pas" }
+          "yt-dlp $v"
+
+      - name: Installer and portable zip
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" windows\installer.iss
+          Compress-Archive -Path "dist\Retake" -DestinationPath "dist\Retake-$env:VERSION-portable.zip"
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retake-windows-${{ env.VERSION }}
+          path: |
+            dist/Retake-Setup-*.exe
+            dist/Retake-*-portable.zip
+
+      - uses: softprops/action-gh-release@v2
+        if: github.ref_type == 'tag'
+        with:
+          files: |
+            dist/Retake-Setup-*.exe
+            dist/Retake-*-portable.zip

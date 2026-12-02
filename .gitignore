@@ -1,0 +1,21 @@
+# Données locales : vidéos, analyses, cache des images valorant-api
+vods/
+analyses/
+cache/
+dossiers.json
+# Environnement et builds
+.venv/
+__pycache__/
+*.pyc
+Retake.app/
+build/
+dist/
+bin/
+*.spec
+.DS_Store
+
+# Assets des réseaux (vidéo lourde) : hors du dépôt
+marketing/
+
+# Config locale des outils de design
+.impeccable/

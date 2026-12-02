@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retake · Review</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+  header { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 12px 20px;
+           background: rgba(9, 11, 16, .62); border-bottom: 1px solid var(--edge);
+           -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
+  header .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-weight: 500;
+                 padding: 6px 10px 6px 6px; border-radius: 10px; transition: color .2s, background .2s; }
+  header .back:hover { color: var(--text); background: var(--glass); }
+  header .divider { width: 1px; height: 22px; background: var(--edge); }
+  header > * { white-space: nowrap; flex: none; }
+  header .map { font-weight: 650; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+  .scoreboard { display: inline-flex; align-items: baseline; gap: 12px; font-weight: 600; }
+  .scoreboard .num { font-size: 22px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+                     text-shadow: 0 0 18px rgba(255, 255, 255, .25); }
+  #roundLabel { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .maptabs { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(0, 0, 0, .3); border: 1px solid var(--edge); }
+  .maptabs:empty { display: none; }
+  .maptabs a { color: var(--muted); text-decoration: none; padding: 4px 11px; border-radius: 9px; font-size: 12px; font-weight: 500;
+               transition: color .2s, background .2s; }
+  .maptabs a:hover { color: var(--text); }
+  .maptabs a.on { color: var(--text); background: var(--glass-hi); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 16px -6px var(--a-glow); }
+  #context { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; text-align: right; }
+  .empty a { color: var(--a); }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(330px, 1fr); gap: 18px; padding: 18px 20px 28px; }
+  .panel { padding: 14px; border-radius: 20px; animation: rise .5s var(--ease) both; }
+  .side .panel:nth-child(2) { animation-delay: .06s; }
+  video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; display: block;
+          box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), 0 20px 50px -24px rgba(0, 0, 0, .9); }
+  .controls { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .controls button { padding: 7px 13px; }
+  .controls label { display: inline-flex; align-items: center; gap: 8px; margin-left: 4px; }
+  .controls select { padding: 6px 28px 6px 10px; }
+  .kbd { margin-left: auto; font-size: 12px; color: var(--faint); }
+  .timeline { position: relative; height: 52px; margin-top: 14px; border-radius: 12px; cursor: pointer; overflow: hidden;
+              background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05), inset 0 2px 8px rgba(0, 0, 0, .4); }
+  .timeline .round { position: absolute; top: 17px; height: 18px; border-radius: 4px; opacity: .3; transition: opacity .2s; }
+  .timeline:hover .round { opacity: .42; }
+  .timeline .death { position: absolute; top: 11px; width: 1.5px; height: 30px; border-radius: 1px; opacity: .9; }
+  .timeline .seq { position: absolute; top: 4px; height: 4px; background: var(--seq); border-radius: 2px; box-shadow: 0 0 10px var(--seq-glow); }
+  .timeline .note { position: absolute; bottom: 4px; height: 3px; background: #fff; opacity: .7; border-radius: 2px; }
+  .timeline .head { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none;
+                    box-shadow: 0 0 10px rgba(255, 255, 255, .9), 0 0 24px rgba(255, 255, 255, .4); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+  .chips button { padding: 4px 9px; font-size: 12px; border-radius: 8px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .chips button.win-a { box-shadow: inset 0 -2px 0 var(--a); } .chips button.win-b { box-shadow: inset 0 -2px 0 var(--b); }
+  .chips button.current { color: var(--text); background: var(--glass-hi); border-color: var(--edge-2); }
+  .chips button.win-a.current { box-shadow: inset 0 -2px 0 var(--a), 0 0 18px -4px var(--a-glow); }
+  .chips button.win-b.current { box-shadow: inset 0 -2px 0 var(--b), 0 0 18px -4px var(--b-glow); }
+  .chips button.noted::after { content: ' ✎'; color: var(--seq); }
+  h2 { font-size: 14px; font-weight: 600; letter-spacing: -.01em; margin: 22px 4px 10px; }
+  .panel h2 { margin: 18px 0 10px; }
+  .seqs { display: grid; gap: 6px; }
+  .seqs button { text-align: left; display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; }
+  .seqs button:hover { border-color: rgba(246, 200, 76, .4); box-shadow: 0 0 22px -8px var(--seq-glow); }
+  .seqs button span:last-child { font-variant-numeric: tabular-nums; }
+  .side { display: grid; gap: 18px; align-content: start; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+  .tools button { padding: 5px 10px; font-size: 12.5px; border-radius: 8px; }
+  .tools button.on { color: #fff3cf; background: rgba(246, 200, 76, .12); border-color: rgba(246, 200, 76, .5); box-shadow: 0 0 16px -5px var(--seq-glow); }
+  .tools .sep { width: 1px; height: 20px; background: var(--edge); margin: 0 3px; }
+  #swatches { display: inline-flex; gap: 6px; }
+  .swatch { width: 20px; height: 20px; padding: 0; border-radius: 50%; border: 2px solid rgba(0, 0, 0, .4); box-shadow: none; }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.on { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255, 255, 255, .5); }
+  .stage { position: relative; }
+  canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 14px; touch-action: none;
+           box-shadow: 0 0 0 1px rgba(255, 255, 255, .06), inset 0 0 40px rgba(0, 0, 0, .5); }
+  canvas.drawing { cursor: crosshair; }
+  #textInput { position: absolute; display: none; padding: 4px 8px; font-weight: 600; min-width: 150px;
+               background: rgba(10, 12, 16, .92); border-color: rgba(246, 200, 76, .6); }
+  .state { font-size: 12px; color: var(--muted); margin-top: 8px; min-height: 18px; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .player { display: grid; grid-template-columns: 30px 1fr 30px; gap: 2px 9px; align-items: center; margin-bottom: 10px; font-size: 13px;
+            transition: opacity .3s var(--ease); }
+  .player img { width: 30px; height: 30px; border-radius: 9px; grid-row: span 2; border: 1.5px solid; background: rgba(0, 0, 0, .3);
+                box-shadow: 0 0 12px -3px currentColor; }
+  .player .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player .hp { text-align: right; font-variant-numeric: tabular-nums; }
+  .player .zone { grid-column: 2 / -1; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player .bar { grid-column: 2 / -1; height: 3px; background: rgba(255, 255, 255, .07); border-radius: 2px; overflow: hidden; }
+  .player .bar i { display: block; height: 100%; border-radius: 2px; box-shadow: 0 0 8px currentColor; transition: width .3s var(--ease); }
+  .player.dead { opacity: .32; }
+  .player.dead .name { text-decoration: line-through; }
+  .feed { font-size: 13px; display: grid; gap: 5px; font-variant-numeric: tabular-nums; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/" class="back">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    Library
+  </a>
+  <span class="divider" aria-hidden="true"></span>
+  <span class="map" id="map">…</span>
+  <span class="scoreboard"><span class="a" id="teamA"></span><span class="num" id="score">– : –</span><span class="b" id="teamB"></span></span>
+  <span class="muted" id="roundLabel"></span>
+  <nav class="maptabs" id="mapTabs" aria-label="Maps of the match"></nav>
+  <span class="muted" id="context"></span>
+</header>
+<main id="app">
+  <section>
+    <div class="panel glass">
+      <video id="video" controls preload="metadata"></video>
+      <div class="controls">
+        <button id="prev" title="Previous round (↑)">◀ Round</button>
+        <button id="play" title="Play / pause (space)">Play</button>
+        <button id="next" title="Next round (↓)">Round ▶</button>
+        <label class="muted">Speed
+          <select id="speed"><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select>
+        </label>
+        <span class="kbd">← → 5 s · ↑ ↓ round · space play</span>
+      </div>
+      <div class="timeline" id="timeline" aria-label="Match timeline"><div class="head" id="head"></div></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <h2>Big fights</h2>
+    <div class="seqs" id="seqs"></div>
+  </section>
+  <aside class="side">
+    <div class="panel glass">
+      <div class="tools" role="toolbar" aria-label="Round annotations">
+        <button data-tool="" class="on" title="No drawing (Esc)">View</button>
+        <button data-tool="pen" title="Freehand drawing">Pen</button>
+        <button data-tool="arrow" title="Arrow: drag from start to end">Arrow</button>
+        <button data-tool="text" title="Text: click where to write">Text</button>
+        <span class="sep"></span>
+        <span id="swatches"></span>
+        <span class="sep"></span>
+        <button id="undo" title="Undo the last drawing (⌘Z)">Undo</button>
+        <button id="clear" title="Clear all drawings of this round">Clear round</button>
+      </div>
+      <div class="stage">
+        <canvas id="plan" width="900" height="900" aria-label="2D map"></canvas>
+        <input id="textInput" type="text" placeholder="Text, then Enter" aria-label="Annotation text">
+      </div>
+      <div class="state" id="state"></div>
+    </div>
+    <div class="panel glass">
+      <div class="teams"><div id="playersA"></div><div id="playersB"></div></div>
+      <h2>Round kills</h2>
+      <div class="feed" id="feed"></div>
+    </div>
+  </aside>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const params = new URLSearchParams(location.search);
+const id = params.get('id');
+const mapIndex = params.has('map') ? +params.get('map') : null;  // absent : analyse d'avant le découpage par map
+const root = `/analyses/${encodeURIComponent(id)}/`;
+const base = mapIndex === null ? root : `${root}maps/${mapIndex}/`;
+const get = url => fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);
+const [D, meta, savedNotes] = await Promise.all([get(base + 'data.json'), get(root + 'meta.json'), get(base + 'annotations.json')]);
+if (!D) {
+  $('app').innerHTML = '<div class="empty">Review not found. <a href="/">Back to the library</a></div>';
+  throw new Error('no data');
+}
+const css = getComputedStyle(document.documentElement);
+const COLORS = [css.getPropertyValue('--a').trim() || '#34e0c0', css.getPropertyValue('--b').trim() || '#ff4d64'];
+const INK = ['#f5c84b', '#ffffff', COLORS[0], COLORS[1]];
+const video = $('video'), canvas = $('plan'), ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const repaint = () => draw();
+const mapImg = new Image();
+mapImg.src = base + 'map.png';
+mapImg.onload = repaint;
+// Icône de l'agent de chaque joueur (analyses récentes) ; sinon simple pastille de couleur
+const icons = (D.agents || []).map(a => { const im = new Image(); im.src = `${base}agents/${encodeURIComponent(a)}.png`; im.onload = repaint; return im; });
+video.src = D.video;
+$('map').textContent = D.map;
+$('teamA').textContent = D.teams[0];
+$('teamB').textContent = D.teams[1];
+const m = meta?.match || {};
+const maps = meta?.maps || [];
+const gameNo = mapIndex !== null && maps.length > 1 ? mapIndex + 1 : m.game;  // BO3/BO5 : n° de la map dans la VOD
+$('context').textContent = $('context').title = [m.event, m.stage, gameNo && `Map ${gameNo}`].filter(Boolean).join(' · ');
+document.title = `${D.teams.join(' vs ')} · ${D.map}`;
+// Plusieurs maps dans le ticket : onglets pour passer de l'une à l'autre
+if (maps.length > 1) {
+  $('mapTabs').innerHTML = maps.map(x => `<a class="${x.index === mapIndex ? 'on' : ''}" href="/viewer/?id=${encodeURIComponent(id)}&map=${x.index}">` +
+    `Map ${x.index + 1} · ${esc(x.map)}</a>`).join('');
+}
+
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const teamOf = p => (p < 5 ? 0 : 1);
+// Portion de la VOD propre à cette map : la frise ne montre qu'elle (une VOD de BO3 dure plusieurs heures)
+const span = () => D.range || [0, video.duration || D.rounds.at(-1).end + 5];
+const along = t => { const [a, b] = span(); return Math.min(1, Math.max(0, (t - a) / (b - a))); };
+let stopAt = null;
+
+// Dernier élément dont t <= x (tableaux triés par t)
+function lastBefore(arr, x, key = e => e[0]) {
+  let lo = 0, hi = arr.length - 1, res = -1;
+  while (lo <= hi) { const k = (lo + hi) >> 1; if (key(arr[k]) <= x) { res = k; lo = k + 1; } else hi = k - 1; }
+  return res;
+}
+const roundAt = t => D.rounds[Math.max(0, lastBefore(D.rounds, t, r => r.start))];
+const seek = (t, play = true) => { video.currentTime = Math.max(0, t); if (play) video.play(); };
+
+/* ---------- Positions des joueurs ---------- */
+// Format récent : [joueur, x, y, zone]. Ancien format (équipe seule) : [équipe, x, y, zone], sans identité.
+const identified = !!D.agents;
+const posMap = s => new Map(s[1].map(([p, x, y, z]) => [p, [x, y, z]]));
+const deadAt = (p, t, r) => D.deaths.some(d => d.p === p && d.round === r.n && d.t <= t);
+
+// Position de chaque joueur vivant à l'instant t, entre deux échantillons (2 par seconde) : courbe de Catmull-Rom
+// passant par les positions voisines, pour une vitesse continue sans à-coup à chaque échantillon. Les trajectoires
+// arrivent déjà nettoyées par l'analyse ; ici, apparitions et disparitions se font en fondu plutôt qu'en clignotant.
+const catmull = (p0, p1, p2, p3, f) =>
+  0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f);
+const near = (s, ref) => (s && Math.abs(s[0] - ref[0]) <= 1.5 ? posMap(s) : new Map());
+function playersAt(t, r) {
+  const out = new Map();
+  const i = lastBefore(D.samples, t);
+  if (i < 0 || t - D.samples[i][0] > 1.2) return out;
+  const a = D.samples[i], b = D.samples[i + 1];
+  const pa = posMap(a), pb = near(b, a), p0 = near(D.samples[i - 1], a), p3 = b ? near(D.samples[i + 2], b) : new Map();
+  const f = b ? Math.min(1, (t - a[0]) / Math.max(b[0] - a[0], 0.01)) : 0;
+  for (const [p, [x, y, z]] of pa) {
+    const nb = pb.get(p);
+    let px = x, py = y;
+    if (nb) {
+      const pre = p0.get(p) || [x, y], post = p3.get(p) || nb;  // extrémités : on prolonge le point connu
+      px = catmull(pre[0], x, nb[0], post[0], f);
+      py = catmull(pre[1], y, nb[1], post[1], f);
+    }
+    const fadeIn = identified && !p0.has(p) ? Math.min(1, 0.25 + (t - a[0]) / 0.4) : 1;
+    out.set(p, { x: px, y: py, z, alpha: fadeIn });
+  }
+  if (!identified) return out;
+  for (let p = 0; p < 10; p++) {  // disparu : reste à sa dernière position en s'effaçant sur 1,5 s
+    if (out.has(p) || deadAt(p, t, r)) continue;
+    for (let k = i - 1; k >= 0 && t - D.samples[k][0] <= 1.5; k--) {
+      const hit = D.samples[k][1].find(q => q[0] === p);
+      if (hit) { out.set(p, { x: hit[1], y: hit[2], z: hit[3], alpha: 0.6 * (1 - (t - D.samples[k][0]) / 1.5) }); break; }
+    }
+  }
+  return out;
+}
+
+// Dernière position connue de chaque mort (pour la croix sur le plan)
+const deathSpot = D.deaths.map(d => {
+  for (let k = lastBefore(D.samples, d.t); k >= 0 && d.t - D.samples[k][0] <= 6; k--) {
+    const hit = identified && D.samples[k][1].find(q => q[0] === d.p);
+    if (hit) return [hit[1], hit[2]];
+  }
+  return null;
+});
+
+/* ---------- Annotations (par round) ---------- */
+const notes = savedNotes || {};
+let tool = '', ink = INK[0], drawingItem = null;
+const roundNotes = () => (notes[roundAt(video.currentTime).n] ||= []);
+async function saveNotes() {
+  const n = roundAt(video.currentTime).n;
+  await fetch('/api/annotations', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ id, map: mapIndex, round: n, items: notes[n] || [] }) });
+  markNotedRounds();
+}
+const toXY = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+
+function drawNote(it) {
+  const s = W / 900;
+  ctx.strokeStyle = ctx.fillStyle = it.color;
+  ctx.lineWidth = 5 * s; ctx.lineCap = ctx.lineJoin = 'round';
+  if (it.type === 'pen') {
+    ctx.beginPath();
+    it.pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)));
+    ctx.stroke();
+  } else if (it.type === 'arrow') {
+    const [ax, ay] = [it.a[0] * W, it.a[1] * H], [bx, by] = [it.b[0] * W, it.b[1] * H];
+    const ang = Math.atan2(by - ay, bx - ax), head = 22 * s;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    ctx.lineTo(bx - head * Math.cos(ang - 0.45), by - head * Math.sin(ang - 0.45));
+    ctx.lineTo(bx - head * Math.cos(ang + 0.45), by - head * Math.sin(ang + 0.45));
+    ctx.closePath(); ctx.fill();
+  } else if (it.type === 'text') {
+    ctx.font = `700 ${26 * s}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6 * s; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    ctx.strokeText(it.text, it.at[0] * W, it.at[1] * H);
+    ctx.fillText(it.text, it.at[0] * W, it.at[1] * H);
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+for (const color of INK) {
+  const b = document.createElement('button');
+  b.className = 'swatch' + (color === ink ? ' on' : '');
+  b.style.background = color;
+  b.title = 'Colour';
+  b.onclick = () => { ink = color; document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === b)); };
+  $('swatches').appendChild(b);
+}
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  canvas.classList.toggle('drawing', !!t);
+  if (t) video.pause();  // on annote un instant figé
+}
+document.querySelectorAll('[data-tool]').forEach(b => (b.onclick = () => setTool(b.dataset.tool)));
+$('undo').onclick = () => { roundNotes().pop(); saveNotes(); draw(); };
+let clearArmed = null;  // effacement en deux clics
+$('clear').onclick = () => {
+  if (!clearArmed) {
+    $('clear').textContent = 'Confirm?'; $('clear').classList.add('danger');
+    clearArmed = setTimeout(() => { clearArmed = null; $('clear').textContent = 'Clear round'; $('clear').classList.remove('danger'); }, 3000);
+    return;
+  }
+  clearTimeout(clearArmed); clearArmed = null;
+  $('clear').textContent = 'Clear round'; $('clear').classList.remove('danger');
+  notes[roundAt(video.currentTime).n] = []; saveNotes(); draw();
+};
+
+canvas.addEventListener('pointerdown', e => {
+  if (!tool) return;
+  const [x, y] = toXY(e);
+  if (tool === 'text') return openText(x, y);
+  canvas.setPointerCapture(e.pointerId);
+  drawingItem = tool === 'pen' ? { type: 'pen', color: ink, pts: [[x, y]] } : { type: 'arrow', color: ink, a: [x, y], b: [x, y] };
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drawingItem) return;
+  const [x, y] = toXY(e);
+  if (drawingItem.type === 'pen') drawingItem.pts.push([+x.toFixed(4), +y.toFixed(4)]); else drawingItem.b = [x, y];
+  draw();
+});
+canvas.addEventListener('pointerup', () => {
+  if (!drawingItem) return;
+  const it = drawingItem; drawingItem = null;
+  const tiny = it.type === 'arrow' && Math.hypot(it.b[0] - it.a[0], it.b[1] - it.a[1]) < 0.01;
+  if (!tiny) { roundNotes().push(it); saveNotes(); }
+  draw();
+});
+const textInput = $('textInput');
+function openText(x, y) {
+  textInput.style.left = `${x * 100}%`; textInput.style.top = `calc(${y * 100}% - 14px)`;
+  textInput.style.display = 'block'; textInput.value = ''; textInput.dataset.at = JSON.stringify([x, y]);
+  setTimeout(() => textInput.focus());
+}
+textInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && textInput.value.trim()) {
+    roundNotes().push({ type: 'text', color: ink, at: JSON.parse(textInput.dataset.at), text: textInput.value.trim() });
+    saveNotes(); textInput.style.display = 'none'; draw();
+  } else if (e.key === 'Escape') textInput.style.display = 'none';
+  e.stopPropagation();
+});
+textInput.addEventListener('blur', () => { textInput.style.display = 'none'; });
+
+/* ---------- Frise, rounds, séquences ---------- */
+function buildTimeline() {
+  const tl = $('timeline'), [a, b] = span();
+  tl.querySelectorAll(':not(.head)').forEach(e => e.remove());
+  const add = (cls, left, width, bg, title) => {
+    const el = document.createElement('div');
+    el.className = cls; el.style.left = `${along(left) * 100}%`;
+    if (width !== null) el.style.width = `${(width / (b - a)) * 100}%`;
+    if (bg) el.style.background = el.style.color = bg;  // color : sert au halo (currentColor)
+    if (title) el.title = title;
+    tl.appendChild(el);
+  };
+  for (const r of D.rounds) {
+    const from = r.live ?? r.start;
+    add('round', from, Math.max(r.end - from, 1), r.winner === null ? '#555' : COLORS[r.winner], `Round ${r.n}`);
+    if (notes[r.n]?.length) add('note', from, Math.max(r.end - from, 1), null, 'Annotated round');
+  }
+  for (const d of D.deaths) add('death', d.t, null, COLORS[teamOf(d.p)], `${fmt(d.t)} · ${D.players[d.p]}`);
+  for (const s of D.sequences) add('seq', s.start - 1, s.end - s.start + 2);
+}
+$('timeline').addEventListener('click', e => {
+  const box = e.currentTarget.getBoundingClientRect();
+  const [a, b] = span();
+  seek(a + ((e.clientX - box.left) / box.width) * (b - a), false);
+});
+for (const r of D.rounds) {
+  const b = document.createElement('button');
+  b.textContent = `R${r.n}`;
+  b.className = r.winner === null ? '' : `win-${'ab'[r.winner]}`;
+  b.dataset.n = r.n;
+  b.onclick = () => seek(r.live ?? r.start);
+  $('chips').appendChild(b);
+}
+function markNotedRounds() {
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('noted', !!notes[b.dataset.n]?.length));
+  buildTimeline();
+}
+for (const s of D.sequences) {
+  const b = document.createElement('button');
+  b.innerHTML = `<span>Round ${s.round} · ${s.count} kills in ${Math.round(s.end - s.start)} s</span><span class="muted">${fmt(s.start)}</span>`;
+  b.onclick = () => { stopAt = s.end + 4; seek(s.start - 5); };
+  $('seqs').appendChild(b);
+}
+if (!D.sequences.length) $('seqs').innerHTML = '<span class="muted">No big fight detected.</span>';
+
+function stepRound(dir) {
+  const i = D.rounds.indexOf(roundAt(video.currentTime));
+  const r = D.rounds[Math.min(Math.max(i + dir, 0), D.rounds.length - 1)];
+  seek(r.live ?? r.start);
+}
+$('prev').onclick = () => stepRound(-1);
+$('next').onclick = () => stepRound(1);
+$('play').onclick = () => (video.paused ? video.play() : video.pause());
+$('speed').onchange = e => { video.playbackRate = +e.target.value; };
+document.addEventListener('keydown', e => {
+  if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); return $('undo').onclick(); }
+  const k = { ' ': () => $('play').onclick(), ArrowLeft: () => seek(video.currentTime - 5, !video.paused),
+              ArrowRight: () => seek(video.currentTime + 5, !video.paused),
+              ArrowUp: () => stepRound(-1), ArrowDown: () => stepRound(1), Escape: () => setTool('') }[e.key];
+  if (k) { e.preventDefault(); k(); }
+});
+
+/* ---------- Dessin ---------- */
+function drawPlayer(p, x, y, alpha) {
+  const team = identified ? teamOf(p) : p, R = W * 0.026, cx = x * W, cy = y * H;
+  ctx.globalAlpha = alpha;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+  ctx.fillStyle = COLORS[team]; ctx.fill(); ctx.clip();
+  if (identified && icons[p]?.complete) ctx.drawImage(icons[p], cx - R, cy - R, 2 * R, 2 * R);
+  ctx.restore();
+  ctx.save();
+  ctx.lineWidth = 4; ctx.strokeStyle = COLORS[team]; ctx.shadowColor = COLORS[team]; ctx.shadowBlur = 18;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  if (identified) {
+    ctx.font = `600 ${Math.round(W / 52)}px -apple-system, system-ui`; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
+    ctx.strokeText(D.players[p], cx, cy + R + W / 40); ctx.fillText(D.players[p], cx, cy + R + W / 40);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  const t = video.currentTime, r = roundAt(t);
+  const bg = ctx.createRadialGradient(W / 2, H / 2, W * 0.1, W / 2, H / 2, W * 0.75);
+  bg.addColorStop(0, '#11151c'); bg.addColorStop(1, '#07090d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  if (mapImg.complete) { ctx.globalAlpha = 0.58; ctx.drawImage(mapImg, 0, 0, W, H); ctx.globalAlpha = 1; }  // plan assombri : les joueurs ressortent
+  ctx.font = `500 ${Math.round(W / 50)}px -apple-system, system-ui`; ctx.fillStyle = 'rgba(225,232,245,.5)'; ctx.textAlign = 'center';
+  for (const [name, x, y] of D.callouts) ctx.fillText(name, x * W, y * H);
+
+  // Traînée des 3 dernières secondes de chaque joueur
+  const i = lastBefore(D.samples, t);
+  if (identified) {
+    const trail = new Map();
+    for (let k = i; k >= 0 && t - D.samples[k][0] < 3; k--) {
+      for (const [p, x, y] of D.samples[k][1]) (trail.get(p) || trail.set(p, []).get(p)).push([x, y]);
+    }
+    ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.shadowBlur = 10;
+    for (const [p, pts] of trail) {
+      if (pts.length < 2 || deadAt(p, t, r)) continue;
+      ctx.strokeStyle = ctx.shadowColor = COLORS[teamOf(p)]; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H))); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  }
+
+  // Croix à l'endroit des morts du round
+  D.deaths.forEach((d, k) => {
+    if (d.round !== r.n || d.t > t || !deathSpot[k]) return;
+    const [x, y] = deathSpot[k], s = W * 0.014;
+    ctx.strokeStyle = ctx.shadowColor = COLORS[teamOf(d.p)]; ctx.lineWidth = 4; ctx.globalAlpha = 0.85; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(x * W - s, y * H - s); ctx.lineTo(x * W + s, y * H + s);
+    ctx.moveTo(x * W + s, y * H - s); ctx.lineTo(x * W - s, y * H + s); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  });
+
+  const players = playersAt(t, r);
+  for (const [p, { x, y, alpha }] of players) drawPlayer(p, x, y, alpha);
+
+  for (const it of notes[r.n] || []) drawNote(it);
+  if (drawingItem) drawNote(drawingItem);
+
+  $('score').textContent = r.score ? `${r.score[0]} : ${r.score[1]}` : '– : –';
+  $('roundLabel').textContent = `Round ${r.n}` + (r.live !== null && t >= r.live && t <= r.end + 1 ? ` · ${fmt(t - r.live)} into the round` : '');
+  $('state').textContent = players.size
+    ? `${players.size} player${players.size > 1 ? 's' : ''} placed · drawings: round ${r.n}`
+    : `No gameplay on screen (buy phase, replay, pause, wide shot) · drawings: round ${r.n}`;
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('current', +b.dataset.n === r.n));
+  $('head').style.left = `${along(t) * 100}%`;
+
+  // Joueurs : agent, zone actuelle, PV
+  const cur = i >= 0 && t - D.samples[i][0] < 1 ? D.samples[i] : null;
+  const deadNow = new Set(D.deaths.filter(d => d.round === r.n && d.t <= t).map(d => d.p));
+  for (const team of [0, 1]) {
+    $(team ? 'playersB' : 'playersA').innerHTML = D.players.slice(team * 5, team * 5 + 5).map((name, j) => {
+      const p = team * 5 + j, dead = deadNow.has(p), hp = dead ? 0 : cur ? cur[2][p] : null;
+      const pos = identified && players.get(p);
+      const zone = dead ? 'dead' : pos ? D.callouts[pos.z][0] : '';
+      const img = identified ? `<img src="${base}agents/${encodeURIComponent(D.agents[p])}.png" alt="${esc(D.agents[p])}" style="color:${COLORS[team]}">` : '<span></span>';
+      return `<div class="player ${dead ? 'dead' : ''}">${img}<span class="name">${esc(name || '?')}</span><span class="muted hp">${hp ?? '–'}</span>` +
+             `<span class="zone">${esc(identified ? D.agents[p] : '')}${zone ? ' · ' + esc(zone) : ''}</span>` +
+             `<div class="bar"><i style="width:${hp ?? 100}%;background:${COLORS[team]};color:${COLORS[team]}"></i></div></div>`;
+    }).join('');
+  }
+  const feed = D.deaths.filter(d => d.round === r.n && d.t <= t);
+  $('feed').innerHTML = feed.length
+    ? feed.map(d => `<span><span class="muted">${fmt(d.t - (r.live ?? r.start))}</span> ✕ <span style="color:${COLORS[teamOf(d.p)]}">${esc(D.players[d.p])}</span></span>`).join('')
+    : '<span class="muted">None yet.</span>';
+}
+
+video.addEventListener('loadedmetadata', () => {
+  buildTimeline();
+  if (video.currentTime < span()[0]) video.currentTime = D.rounds[0].live ?? span()[0];  // début de cette map dans la VOD
+  draw();
+});
+video.addEventListener('seeked', draw);
+video.addEventListener('timeupdate', () => {
+  if (stopAt !== null && video.currentTime >= stopAt) { video.pause(); stopAt = null; }
+});
+video.addEventListener('play', () => { $('play').textContent = 'Pause'; (function loop() { draw(); if (!video.paused) requestAnimationFrame(loop); })(); });
+video.addEventListener('pause', () => { $('play').textContent = 'Play'; draw(); });
+markNotedRounds();
+draw();
+</script>
+</body>
+</html>

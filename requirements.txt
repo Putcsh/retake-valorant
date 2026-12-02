@@ -1,0 +1,9 @@
+# Analyse et app de bureau (macOS et Windows)
+yt-dlp[default]
+opencv-python-headless
+numpy
+pywebview
+# OCR : Vision de macOS, RapidOCR ailleurs
+pyobjc-framework-Vision; sys_platform == "darwin"
+rapidocr; sys_platform != "darwin"
+onnxruntime; sys_platform != "darwin"
